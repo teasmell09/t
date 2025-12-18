@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>단일 파일 테트리스 (폭탄 이벤트)</title>
+    <title>단일 파일 테트리스 (200점 폭탄 이벤트)</title>
     
     <style>
         /* =================== CSS 코드 시작 =================== */
@@ -39,7 +39,7 @@
             margin-top: 15px;
             font-size: 16px;
             cursor: pointer;
-            background-color: #d9534f; /* 붉은색 버튼으로 변경 */
+            background-color: #d9534f;
             color: white;
             border: none;
             border-radius: 5px;
@@ -74,8 +74,8 @@
         canvas.width = COLS * BLOCK_SIZE;
         canvas.height = ROWS * BLOCK_SIZE;
 
-        // ===== 폭탄 이벤트 관련 설정 =====
-        const BOMB_THRESHOLD = 3000; // 폭탄 이벤트 발생 점수 (3000점마다)
+        // ===== 폭탄 이벤트 관련 설정: 3000 -> 200으로 변경 =====
+        const BOMB_THRESHOLD = 200; // 폭탄 이벤트 발생 점수 (200점마다)
         let nextBombScore = BOMB_THRESHOLD; // 다음 폭탄 발생 점수 목표
 
         let board = [];
@@ -97,9 +97,9 @@
         
         // ===== 폭탄 블록 정의 =====
         const BOMB_PIECE = { 
-            shape: [[1, 1], [1, 1]], // 폭탄은 2x2 모양
-            color: 'gray', // 폭탄 색상
-            isBomb: true // 폭탄임을 식별하는 플래그
+            shape: [[1, 1], [1, 1]], 
+            color: 'gray', 
+            isBomb: true 
         };
 
         // =================== 게임 초기화 및 시작 ===================
@@ -162,11 +162,10 @@
         function generatePiece() {
             let pieceToGenerate;
 
-            // 폭탄 점수 조건 충족 시 폭탄 블록 생성
+            // 폭탄 점수 조건 충족 시 폭탄 블록 생성 (200점 체크)
             if (score >= nextBombScore) {
                 pieceToGenerate = BOMB_PIECE;
             } else {
-                // 일반 블록 무작위 선택
                 pieceToGenerate = PIECES[Math.floor(Math.random() * PIECES.length)];
             }
 
@@ -175,7 +174,7 @@
                 color: pieceToGenerate.color,
                 x: Math.floor(COLS / 2) - Math.floor(pieceToGenerate.shape[0].length / 2),
                 y: 0,
-                isBomb: pieceToGenerate.isBomb || false // 폭탄 플래그 전달
+                isBomb: pieceToGenerate.isBomb || false 
             };
             
             if (checkCollision(0, 0)) {
@@ -185,7 +184,7 @@
             drawBoard();
         }
 
-        // 충돌 감지 (폭탄도 일반 블록과 동일하게 충돌 감지)
+        // 충돌 감지 
         function checkCollision(offsetX, offsetY) {
             const shape = currentPiece.shape;
             const nextX = currentPiece.x + offsetX;
@@ -220,9 +219,8 @@
             return false;
         }
         
-        // 폭탄 블록은 회전하지 않도록 설정
         function rotatePiece() {
-            if (currentPiece.isBomb) return; // 폭탄 블록은 회전 금지
+            if (currentPiece.isBomb) return; // 폭탄 블록 회전 금지
 
             const shape = currentPiece.shape;
             const N = shape.length;
@@ -254,17 +252,15 @@
                 // (BOMB_X - 1, BOMB_Y - 1)부터 (BOMB_X + 2, BOMB_Y + 2)까지
                 for (let r = BOMB_Y; r < BOMB_Y + 3; r++) {
                     for (let c = BOMB_X; c < BOMB_X + 3; c++) {
-                        // 보드 범위 확인
                         if (r >= 0 && r < ROWS && c >= 0 && c < COLS) {
-                            board[r][c] = 0; // 셀 지우기
+                            board[r][c] = 0; 
                         }
                     }
                 }
 
-                // 다음 폭탄 목표 점수 업데이트
+                // 다음 폭탄 목표 점수 업데이트 (200점씩 증가)
                 nextBombScore += BOMB_THRESHOLD;
 
-                // 폭발 후 보드를 바로 업데이트하여 잔해 제거를 보여줍니다.
                 drawBoard();
 
             } else {
@@ -323,7 +319,6 @@
         document.addEventListener('keydown', (e) => {
             if (!currentPiece) return; 
             
-            // 키 코드 확인 (왼쪽, 오른쪽, 아래, 회전(위/스페이스))
             if (e.key === 'ArrowLeft' || e.key === 'A' || e.key === 'a') {
                 movePiece(-1, 0); 
             } else if (e.key === 'ArrowRight' || e.key === 'D' || e.key === 'd') {
