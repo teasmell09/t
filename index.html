@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>단일 파일 테트리스 (200점 폭탄 이벤트)</title>
+    <title>단일 파일 테트리스 (미리보기 및 폭탄 이벤트)</title>
     
     <style>
         /* =================== CSS 코드 시작 =================== */
@@ -28,10 +28,27 @@
         h1 {
             color: #333;
         }
+
+        /* 게임 영역 (보드와 사이드바를 나란히 배치) */
+        .game-area {
+            display: flex;
+            gap: 20px; 
+            justify-content: center;
+        }
         
         #tetris-board {
             border: 4px solid #333;
             background-color: #000;
+        }
+
+        /* 사이드바 스타일 (점수, NEXT 등) */
+        .sidebar {
+            text-align: left;
+        }
+
+        #next-board {
+            border: 2px solid #555;
+            background-color: #111;
         }
         
         button {
@@ -55,8 +72,17 @@
 <body>
     <div class="game-container">
         <h1>테트리스</h1>
-        <canvas id="tetris-board" width="200" height="400"></canvas>
-        <p>점수: <span id="score">0</span></p>
+        
+        <div class="game-area">
+            <canvas id="tetris-board" width="200" height="400"></canvas>
+            
+            <div class="sidebar">
+                <p>점수: <span id="score">0</span></p>
+                <h3>NEXT</h3>
+                <canvas id="next-board"></canvas>
+            </div>
+        </div>
+        
         <button onclick="startGame()">새 게임 시작</button>
     </div>
     
@@ -65,24 +91,33 @@
         const canvas = document.getElementById('tetris-board');
         const ctx = canvas.getContext('2d');
         const scoreElement = document.getElementById('score');
-
+        
+        // 미리보기 캔버스 설정
+        const nextCanvas = document.getElementById('next-board');
+        const nextCtx = nextCanvas.getContext('2d');
+        
         const ROWS = 20;
         const COLS = 10;
         const BLOCK_SIZE = 20; 
+        const PREVIEW_COLS = 6; // 미리보기 캔버스 너비
+        const PREVIEW_ROWS = 6; // 미리보기 캔버스 높이
 
         // 캔버스 크기 설정
         canvas.width = COLS * BLOCK_SIZE;
         canvas.height = ROWS * BLOCK_SIZE;
+        nextCanvas.width = PREVIEW_COLS * BLOCK_SIZE;
+        nextCanvas.height = PREVIEW_ROWS * BLOCK_SIZE;
 
-        // ===== 폭탄 이벤트 관련 설정: 3000 -> 200으로 변경 =====
-        const BOMB_THRESHOLD = 200; // 폭탄 이벤트 발생 점수 (200점마다)
-        let nextBombScore = BOMB_THRESHOLD; // 다음 폭탄 발생 점수 목표
+        // ===== 폭탄 이벤트 관련 설정 =====
+        const BOMB_THRESHOLD = 400; // 폭탄 이벤트 발생 점수 (400점마다)
+        let nextBombScore = BOMB_THRESHOLD; 
 
         let board = [];
         let currentPiece;
+        let nextPiece; // 다음 블록을 저장하는 변수
         let score = 0;
         let gameInterval;
-        const SPEED = 1000; // 블록이 1초마다 한 칸씩 떨어짐
+        const SPEED = 1000; 
 
         // =================== 테트리스 블록 모양과 색상 ===================
         const PIECES = [
@@ -95,22 +130,37 @@
             { shape: [[1, 1, 0], [0, 1, 1], [0, 0, 0]], color: 'red' } // Z
         ];
         
-        // ===== 폭탄 블록 정의 =====
+        // ===== 폭탄 블록 정의 (색상 변경: darkred) =====
         const BOMB_PIECE = { 
             shape: [[1, 1], [1, 1]], 
-            color: 'gray', 
+            color: 'darkred', 
             isBomb: true 
         };
+
+        // 점수를 확인하고 다음에 나올 블록을 결정합니다.
+        function getNewRandomPiece() {
+            let pieceToGenerate;
+            
+            // 폭탄 점수 조건 충족 시 폭탄 블록 생성 (400점 체크)
+            if (score >= nextBombScore) {
+                pieceToGenerate = BOMB_PIECE;
+            } else {
+                pieceToGenerate = PIECES[Math.floor(Math.random() * PIECES.length)];
+            }
+            return pieceToGenerate;
+        }
 
         // =================== 게임 초기화 및 시작 ===================
 
         function initBoard() {
             board = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
             score = 0;
-            nextBombScore = BOMB_THRESHOLD; // 폭탄 목표 초기화
+            nextBombScore = BOMB_THRESHOLD; 
             scoreElement.textContent = score;
-            drawBoard();
-            generatePiece();
+            
+            // 첫 번째 nextPiece를 먼저 생성하고 generatePiece에서 currentPiece로 넘깁니다.
+            nextPiece = getNewRandomPiece();
+            generatePiece(); 
         }
 
         function startGame() {
@@ -129,15 +179,15 @@
 
         // =================== 렌더링 함수 ===================
 
-        function drawSquare(x, y, color) {
-            ctx.fillStyle = color;
-            ctx.fillRect(x * BLOCK_SIZE, y * BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE);
-            ctx.strokeStyle = '#333';
-            ctx.strokeRect(x * BLOCK_SIZE, y * BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE);
+        function drawSquare(x, y, color, context = ctx) {
+            context.fillStyle = color;
+            context.fillRect(x * BLOCK_SIZE, y * BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE);
+            context.strokeStyle = '#333';
+            context.strokeRect(x * BLOCK_SIZE, y * BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE);
         }
 
         function drawBoard() {
-            // 보드와 고정된 블록 그리기
+            // 메인 보드 그리기
             for (let r = 0; r < ROWS; r++) {
                 for (let c = 0; c < COLS; c++) {
                     const color = board[r][c] || 'black'; 
@@ -156,19 +206,46 @@
                 });
             }
         }
+        
+        function drawNextPiece() {
+            // 미리보기 캔버스 초기화
+            nextCtx.fillStyle = 'black';
+            nextCtx.fillRect(0, 0, nextCanvas.width, nextCanvas.height);
+            
+            if (nextPiece) {
+                const shape = nextPiece.shape;
+                const color = nextPiece.color;
+                
+                // 미리보기 영역 중앙에 오도록 오프셋 계산
+                const pieceSize = shape.length;
+                const startX = Math.floor((PREVIEW_COLS - pieceSize) / 2);
+                const startY = Math.floor((PREVIEW_ROWS - pieceSize) / 2);
+
+                shape.forEach((row, r) => {
+                    row.forEach((value, c) => {
+                        if (value) {
+                            drawSquare(startX + c, startY + r, color, nextCtx);
+                        }
+                    });
+                });
+
+                // 폭탄 블록인 경우 이모지 추가
+                if (nextPiece.isBomb) {
+                    nextCtx.fillStyle = 'white';
+                    nextCtx.font = '24px Arial'; // 큰 폰트 크기
+                    nextCtx.textAlign = 'center';
+                    nextCtx.textBaseline = 'middle';
+                    nextCtx.fillText('💣', nextCanvas.width / 2, nextCanvas.height / 2);
+                }
+            }
+        }
 
         // =================== 블록 조작 함수 ===================
 
         function generatePiece() {
-            let pieceToGenerate;
-
-            // 폭탄 점수 조건 충족 시 폭탄 블록 생성 (200점 체크)
-            if (score >= nextBombScore) {
-                pieceToGenerate = BOMB_PIECE;
-            } else {
-                pieceToGenerate = PIECES[Math.floor(Math.random() * PIECES.length)];
-            }
-
+            // nextPiece를 currentPiece로 옮깁니다.
+            const pieceToGenerate = nextPiece;
+            
             currentPiece = {
                 shape: pieceToGenerate.shape,
                 color: pieceToGenerate.color,
@@ -176,15 +253,18 @@
                 y: 0,
                 isBomb: pieceToGenerate.isBomb || false 
             };
-            
+
+            // 새로운 nextPiece를 미리 생성합니다.
+            nextPiece = getNewRandomPiece();
+
             if (checkCollision(0, 0)) {
                 gameOver();
             }
             
             drawBoard();
+            drawNextPiece(); // 다음 블록 미리보기 업데이트
         }
 
-        // 충돌 감지 
         function checkCollision(offsetX, offsetY) {
             const shape = currentPiece.shape;
             const nextX = currentPiece.x + offsetX;
@@ -248,8 +328,7 @@
                 const BOMB_X = currentPiece.x;
                 const BOMB_Y = currentPiece.y;
 
-                // 폭탄이 착지한 위치(BOMB_X, BOMB_Y)를 기준으로 3x3 영역을 지웁니다.
-                // (BOMB_X - 1, BOMB_Y - 1)부터 (BOMB_X + 2, BOMB_Y + 2)까지
+                // 폭탄이 착지한 위치를 기준으로 3x3 영역 지우기
                 for (let r = BOMB_Y; r < BOMB_Y + 3; r++) {
                     for (let c = BOMB_X; c < BOMB_X + 3; c++) {
                         if (r >= 0 && r < ROWS && c >= 0 && c < COLS) {
@@ -258,9 +337,11 @@
                     }
                 }
 
-                // 다음 폭탄 목표 점수 업데이트 (200점씩 증가)
+                // 다음 폭탄 목표 점수 업데이트 (400점씩 증가)
                 nextBombScore += BOMB_THRESHOLD;
 
+                // 폭발 후 잔해 제거 및 라인 체크
+                checkLines();
                 drawBoard();
 
             } else {
